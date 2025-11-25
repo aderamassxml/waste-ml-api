@@ -111,8 +111,8 @@ def load_model(bin_id):
 def home():
     return jsonify({
         'message': 'Waste Management ML API',
-        'version': '1.0',
-        'endpoints': ['/health', '/train', '/predict', '/models']
+        'version': '1.1',
+        'endpoints': ['/health', '/train', '/predict', '/models', '/delete']
     })
 
 @app.route('/health', methods=['GET'])
@@ -183,6 +183,40 @@ def predict():
 def list_models():
     model_files = [f.replace('_model.pkl', '') for f in os.listdir(MODEL_DIR) if f.endswith('_model.pkl')]
     return jsonify({'models': model_files}), 200
+
+@app.route('/delete', methods=['POST'])
+def delete_model():
+    """
+    Delete a model by bin_id
+    Request body: {"bin_id": "BIN_A"}
+    """
+    try:
+        body = request.json
+        bin_id = body.get('bin_id')
+        
+        if not bin_id:
+            return jsonify({'error': 'Missing bin_id'}), 400
+        
+        model_path = get_model_path(bin_id)
+        
+        # Check if model exists
+        if not os.path.exists(model_path):
+            return jsonify({'error': f'Model not found for {bin_id}'}), 404
+        
+        # Remove from memory cache
+        if bin_id in models:
+            del models[bin_id]
+        
+        # Delete file
+        os.remove(model_path)
+        
+        return jsonify({
+            'success': True,
+            'message': f'Model deleted for {bin_id}'
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
